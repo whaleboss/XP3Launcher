@@ -1,6 +1,6 @@
 # XP3Launcher
 
-[繁體中文](README.md) | **English**
+[繁體中文](README_TW.md) | **English**
 
 A lightweight URL Scheme auto-launcher tweak (`.dylib`) designed for **XP3Player (Kirikiroid2 core)** on iOS.
 
