@@ -1,6 +1,6 @@
 # XP3Launcher
 
-**繁體中文** | [English](README_EN.md)
+**繁體中文** | [English](README.md)
 
 專為 iOS 平台 **XP3Player（Kirikiroid2 核心）** 打造的輕量級 URL Scheme 自動啟動插件（`.dylib` Tweak）。
 
