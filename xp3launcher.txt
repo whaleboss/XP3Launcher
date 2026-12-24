@@ -1,0 +1,27 @@
+# ==============================================================================
+# XP3Launcher Optional Configuration File (Documents/xp3launcher.txt)
+# ==============================================================================
+# Note: This file is completely optional. If deleted or omitted, built-in
+# defaults (calibrated for iPhone landscape screens) will be used automatically.
+# Lines starting with '#' or '//' are treated as comments.
+
+# 1. Relative tap coordinates (0.0 ~ 1.0) targeting the left-side launch button
+# Reference values by device aspect ratio:
+#   - iPhone (Face ID / Dynamic Island, ~19.5:9) : tap_x=0.105, tap_y=0.432 (Default)
+#   - iPhone (Touch ID / Home Button, 16:9)      : tap_x=0.125, tap_y=0.432
+#   - iPad mini (6th / 7th Gen, ~3:2)            : tap_x=0.145, tap_y=0.435
+#   - iPad Air / iPad Pro (11" / 13", ~4:3)      : tap_x=0.160, tap_y=0.435
+tap_x=0.105
+tap_y=0.432
+
+# 2. Delay in seconds after landscape layout is ready (0.1 ~ 10.0)
+# Increase this (e.g., 1.0 or 1.2) on slower devices or very large archives.
+delay=0.7
+
+# 3. Space-separated list of custom main archive filenames
+# Dynamically mapped in memory when data.xp3 is absent—no file renaming needed.
+boot=data.xp3 运行游戏.xp3
+
+# 4. Debug log switch (0 = off, 1 = on)
+# When enabled, writes execution and coordinate logs to Documents/xp3_debug.log
+debug=0

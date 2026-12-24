@@ -55,10 +55,10 @@ XP3Player/Documents/
 ```
 
 ### 4. 可選外部配置 (`xp3launcher.txt`)
-插件內建通用預設值，若無特殊需求可跳過此步。如需自訂點擊位置、延遲時間或兼容非標準主封包名稱，可在 `XP3Player/Documents/` 根目錄下手動建立純文字檔 **`xp3launcher.txt`**：
+插件內建通用預設值（預設座標針對 **iPhone** 螢幕比例校準），**無特殊需求無需建立此檔案**。若有以下調整需求，可直接將範本 **`xp3launcher.txt`** 放入 `XP3Player/Documents/` 根目錄下修改：
 
 ```ini
-# 點擊相對比例座標 (0.0 ~ 1.0)，預設對應橫屏左側「啟動」按鈕
+# 點擊相對比例座標 (0.0 ~ 1.0)，預設對應 iPhone 橫屏左側「啟動」按鈕
 tap_x=0.105
 tap_y=0.432
 
@@ -67,39 +67,128 @@ delay=0.7
 
 # 自訂主封包辨識清單（以空格分隔多個檔名）
 boot=data.xp3 运行游戏.xp3
+
+# 偵錯日誌開關（0 = 關閉，1 = 開啟並輸出至 Documents/xp3_debug.log）
+debug=0
 ```
+
+#### 常見裝置螢幕比例與建議座標參考 (`tap_x`, `tap_y`)
+由於 XP3Player 左側選單欄寬度在橫屏下為固定像素，不同螢幕長寬比的裝置會影響按鈕的水平相對比例（`tap_x`），可參考下表設定：
+
+| 裝置類型 | 螢幕長寬比 | 建議 `tap_x` | 建議 `tap_y` | 說明 |
+| :--- | :---: | :---: | :---: | :--- |
+| **iPhone（劉海 / 動態島全螢幕機型）** | 約 19.5:9 | `0.105` *(預設)* | `0.432` *(預設)* | 無需建立配置檔即可直接精準點擊 |
+| **iPhone（實體 Home 鍵機型，如 SE）** | 16:9 | `0.125` | `0.432` | 橫屏較短，左側選單相對比例略寬 |
+| **iPad mini（第 6 / 7 代）** | 約 3:2 (1.52:1) | `0.145` | `0.435` | 需建立 `xp3launcher.txt` 調整比例 |
+| **iPad Air / iPad Pro（11 吋 / 13 吋）** | 約 4:3 (1.33–1.43:1) | `0.160` | `0.435` | 需建立 `xp3launcher.txt` 調整比例 |
+
+> **微調技巧**：若 iPad 機型因解析度差異仍有微小偏差，可先在配置檔加入 `debug=1` 啟動一次，查看 `Documents/xp3_debug.log` 中記錄的畫布寬高（`CCEAGLView landscape ready`）與實際點擊像素座標來進行微調。
+
+#### 其他適用調整場景：
+* **較舊機型或大型封包載入較慢（調整 `delay`）**：若橫屏切換後尚未渲染出按鈕就觸發點擊，可適度調高延遲秒數（例如改為 `1.0` 或 `1.2`）。
+* **非標準主封包名稱（調整 `boot`）**：若漢化版或特定遊戲的主封包名稱不是 `data.xp3` 或 `运行游戏.xp3`（例如 `patch3.xp3`），可將該檔名加入清單（以空格分隔），無需手動改名即可直接啟動。
+* **異常排查（開啟 `debug`）**：將 `debug=1` 設為開啟後，會在 `Documents/xp3_debug.log` 記錄配置載入數值、點擊座標與封包重定向路徑，方便排查問題。
 
 ---
 
-## 四、 URL 參數格式與啟動範例
+## 四、 URL 協議格式與轉發規範
 
-### 1. 內部喚起格式
+### 1. 插件內部喚起協議
 ```text
 xp3player://launch?game=<URL編碼後的資料夾名稱>
 ```
-* **範例**（目標資料夾為 `ef - the first tale`）：
+* **原始網址範例**（目標資料夾為 `ef - the first tale`）：
   ```text
   xp3player://launch?game=ef%20-%20the%20first%20tale
   ```
 
-### 2. 搭配 LiveContainer 外部喚起（iOS 捷徑 / 瀏覽器）
-將上述 `xp3player://...` 網址進行 **Base64 編碼（無換行）**，帶入 `open-url` 參數中：
+### 2. LiveContainer 外部轉發格式
+從外部（捷徑、瀏覽器或啟動器）喚起時，需將上述 `xp3player://...` 完整網址進行 **Base64 編碼（無換行）**，帶入 `livecontainer://` 的 `open-url` 參數中：
 
 ```text
-livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<你的容器UUID>&open-url=<Base64編碼字串>
+livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<你的容器UUID>&open-url=<內部網址的Base64編碼>
 ```
-* **實際範例（啟動 `ef - the first tale`）**：
-  ```text
-  livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX&open-url=eHAzcGxheWVyOi8vbGF1bmNoP2dhbWU9ZWYlMjAtJTIwdGhlJTIwZmlyc3QlMjB0YWxl
-  ```
+> **如何取得 `<你的容器UUID>`**：打開 **LiveContainer** ➔ 長按 **XP3Player** ➔ **Settings** ➔ 點擊複製 **Container Folder Name**（或至「檔案」App 查看 `LiveContainer/Data/Application/` 下的資料夾名稱）。
 
 ---
 
-## 五、 常見問題 (FAQ)
+## 五、 外部啟動整合教學（iOS 捷徑 / 本地網頁）
+
+### 方式一：iOS 捷徑（Shortcuts）主畫面一鍵啟動
+透過 iOS 內建「捷徑」App，無需手動進行網站 Base64 轉碼，即可為每款遊戲建立主畫面獨立封面捷徑：
+
+```text
+┌───────────────────────────────────────────────────────────┐
+│ 1. [文字]                                                 │
+│    ef - the first tale                                    │
+│    （輸入 Documents 內的遊戲資料夾完整名稱）              │
+├───────────────────────────────────────────────────────────┤
+│ 2. [URL 編碼]                                             │
+│    將 [文字] 進行編碼                                     │
+├───────────────────────────────────────────────────────────┤
+│ 3. [文字]                                                 │
+│    xp3player://launch?game=[URL 編碼後的文字]             │
+├───────────────────────────────────────────────────────────┤
+│ 4. [Base64 編碼]                                          │
+│    將 [文字] 以 Base64 編碼                               │
+│    ⚠️ 點開「顯示更多」➔ 換行符號：務必設為 [無]           │
+├───────────────────────────────────────────────────────────┤
+│ 5. [URL]                                                  │
+│    livecontainer://livecontainer-launch?bundle-name=      │
+│    tvp.XP3Player.free.app&container-folder-name=          │
+│    <你的容器UUID>&open-url=[Base64 編碼]                  │
+├───────────────────────────────────────────────────────────┤
+│ 6. [打開 URL]                                             │
+│    打開 [URL]                                             │
+└───────────────────────────────────────────────────────────┘
+```
+
+> **重要提醒**：第 **4 步（Base64 編碼）** 一定要展開選項並將「換行符號」改為 **無（None）**，否則當遊戲資料夾名稱較長時，iOS 預設每 76 字元插入換行會導致最終網址失效。
+
+* **加入主畫面**：點擊捷徑底部中間的 **分享圖示（或資訊 `ⓘ`）** ➔ **加入主畫面**，輸入遊戲名稱並從相簿選取封面圖即可完成。
+
+### 方式二：本地網頁（HTML）啟動器呼叫範例
+若您使用本地 HTML 遊戲目錄（例如搭配 WebDAV 伺服器或 Vnite 網頁版），可直接使用以下 JavaScript 範本自動處理中文 / 特殊字元編碼與 Base64 轉換：
+
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>XP3 網頁啟動器</title>
+</head>
+<body>
+  <button onclick="launchXP3('ef - the first tale')">啟動：ef - the first tale</button>
+
+  <script>
+    function launchXP3(folderName) {
+      const containerUUID = 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX'; // 替換為你的容器 UUID
+      const bundleName = 'tvp.XP3Player.free.app';
+
+      // 1. 組合內部喚起網址並對資料夾名稱進行 URL 編碼
+      const internalUrl = `xp3player://launch?game=${encodeURIComponent(folderName)}`;
+
+      // 2. 支援中文與 UTF-8 字元的標準 Base64 編碼（無換行）
+      const bytes = new TextEncoder().encode(internalUrl);
+      const binString = Array.from(bytes, (b) => String.fromCodePoint(b)).join('');
+      const base64Url = btoa(binString);
+
+      // 3. 跳轉至 LiveContainer 啟動遊戲
+      const lcUrl = `livecontainer://livecontainer-launch?bundle-name=${encodeURIComponent(bundleName)}&container-folder-name=${encodeURIComponent(containerUUID)}&open-url=${encodeURIComponent(base64Url)}`;
+      window.location.href = lcUrl;
+    }
+  </script>
+</body>
+</html>
+```
+
+---
+
+## 六、 常見問題 (FAQ)
 
 * **Q：透過 `livecontainer://` 啟動時只打開了 XP3Player，卻沒有跳轉到指定遊戲？**
   * 舊版 LiveContainer 存在無法正確轉發 `open-url` 參數給客體 App 的問題。請務必將 LiveContainer 更新至最新的 **Nightly 版本（`3.8.15` 或更高版本）** 即可正常接收參數並自動啟動。
-* **Q：如何自訂點擊位置、延遲時間或兼容 `patch3.xp3` 等非標準封包名稱？**
+* **Q：如何針對 iPad 自訂點擊位置、調整延遲時間或兼容 `patch3.xp3` 等非標準封包名稱？**
   * 請參考上方 **「三、安裝與配置步驟 4（可選外部配置 `xp3launcher.txt`）」** 建立配置檔進行覆蓋，無需重新編譯插件。
 * **Q：原本在 `Documents/savedata/` 的舊存檔怎麼辦？**
   * 啟用插件後，存檔會讀取並寫入至 `Documents/<遊戲資料夾>/savedata/`。只需將舊 `savedata` 內的檔案搬移進對應的遊戲資料夾即可繼承進度。
@@ -108,7 +197,7 @@ livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&containe
 
 ---
 
-## 六、 致謝與相關專案 (Related Projects)
+## 七、 致謝與相關專案 (Related Projects)
 
 本專案的設計與使用生態受惠於以下優秀的開源工具與 iOS 模擬器社群專案：
 
@@ -119,4 +208,3 @@ livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&containe
 * [Vnite](https://github.com/ximu3/vnite) — 現代化視覺小說與遊戲管理啟動器，支援自訂啟動腳本與外部 URL 喚起。
 * [Manic EMU](https://github.com/Manic-EMU/ManicEMU) — 支援多平台主機與掌機的 iOS 全能復古遊戲模擬器。
 * [ARMSX2](https://github.com/ARMSX2/ARMSX2) — 專為 ARM64 平台打造的原生 JIT PlayStation 2 模擬器。
-

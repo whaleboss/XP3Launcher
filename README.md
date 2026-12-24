@@ -55,7 +55,7 @@ XP3Player/Documents/
 ```
 
 ### Step 4: Optional Configuration (`xp3launcher.txt`)
-The tweak works out of the box with built-in defaults. If you need to adjust the tap position, delay, or support renamed main archives, manually create a plain text file named **`xp3launcher.txt`** inside `XP3Player/Documents/`:
+The tweak works out of the box with built-in defaults (calibrated for **iPhone** screens). You do **not** need to create this file unless you want to customize its behavior. If needed, drop the template **`xp3launcher.txt`** into `XP3Player/Documents/`:
 
 ```ini
 # Relative tap coordinates (0.0 ~ 1.0) targeting the left-side launch button in landscape
@@ -67,38 +67,128 @@ delay=0.7
 
 # Space-separated list of custom boot archive names
 boot=data.xp3 运行游戏.xp3
+
+# Enable debug logging to Documents/xp3_debug.log (0 = off, 1 = on)
+debug=0
 ```
+
+#### Device Aspect Ratio & Recommended Tap Coordinates (`tap_x`, `tap_y`)
+XP3Player's left-side file panel is fixed in width, meaning the relative horizontal ratio (`tap_x`) changes depending on your device's screen aspect ratio:
+
+| Device Category | Screen Aspect Ratio | Recommended `tap_x` | Recommended `tap_y` | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **iPhone (Face ID / Notch / Dynamic Island)** | ~19.5:9 | `0.105` *(Default)* | `0.432` *(Default)* | Works out of the box without config |
+| **iPhone (Touch ID / Home Button)** | 16:9 | `0.125` | `0.432` | Slightly wider relative panel width |
+| **iPad mini (6th / 7th Gen)** | ~3:2 (1.52:1) | `0.145` | `0.435` | Requires `xp3launcher.txt` adjustment |
+| **iPad Air / iPad Pro (11" / 13")** | ~4:3 (1.33–1.43:1) | `0.160` | `0.435` | Requires `xp3launcher.txt` adjustment |
+
+> **Tip for Fine-Tuning**: Enable `debug=1` in `xp3launcher.txt`, launch a game, and check `Documents/xp3_debug.log` to see the exact screen resolution (`CCEAGLView landscape ready`) and pixel coordinates tapped.
+
+#### Other Customization Scenarios:
+* **Slower Devices or Large Archives (`delay`)**: If the screen hasn't finished rendering the menu before the tap occurs, increase `delay` (e.g., `1.0` or `1.2`).
+* **Custom Main Archive Names (`boot`)**: Add any non-standard main `.xp3` filenames (e.g., `patch3.xp3` or `运行游戏.xp3`) separated by spaces so they boot without renaming files on disk.
+* **Troubleshooting (`debug`)**: Set `debug=1` to output detailed execution, coordinate, and path-redirection logs to `XP3Player/Documents/xp3_debug.log`.
+
 ---
 
-## 4. URL Format & Examples
+## 4. URL Scheme Protocol & External Integration
 
-### Internal Scheme
+### 1. Internal URL Protocol
 ```text
 xp3player://launch?game=<URL_Encoded_Folder_Name>
 ```
-* **Example** (`ef - the first tale`):
+* **Raw URL Example** (`ef - the first tale`):
   ```text
   xp3player://launch?game=ef%20-%20the%20first%20tale
   ```
 
-### LiveContainer External Launch (Base64 Encoded)
-Encode the `xp3player://...` string in **Base64 (no line breaks)** and pass it to `open-url`:
+### 2. LiveContainer Forwarding Specification
+When launching from outside LiveContainer, wrap the internal URL inside `livecontainer://livecontainer-launch` by encoding the `xp3player://...` string in **Base64 (no line breaks)** for the `open-url` parameter:
 
 ```text
-livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<YOUR_CONTAINER_UUID>&open-url=<BASE64_STRING>
+livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<YOUR_CONTAINER_UUID>&open-url=<BASE64_OF_INTERNAL_URL>
 ```
-* **Example (`ef - the first tale`)**:
-  ```text
-  livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX&open-url=eHAzcGxheWVyOi8vbGF1bmNoP2dhbWU9ZWYlMjAtJTIwdGhlJTIwZmlyc3QlMjB0YWxl
-  ```
+> **Finding `<YOUR_CONTAINER_UUID>`**: Open **LiveContainer** ➔ long-press **XP3Player** ➔ **Settings** ➔ tap **Copy Container Folder Name**.
 
 ---
 
-## 5. FAQ
+## 5. Integration Examples (Shortcuts & Web Launcher)
+
+### Method A: iOS Shortcuts (Home Screen One-Tap Launch)
+Use Apple's built-in **Shortcuts** app to dynamically encode the folder name and create a standalone Home Screen game icon:
+
+```text
+┌───────────────────────────────────────────────────────────┐
+│ 1. [Text]                                                 │
+│    ef - the first tale                                    │
+│    (Enter the exact folder name inside Documents)         │
+├───────────────────────────────────────────────────────────┤
+│ 2. [URL Encode]                                           │
+│    Encode [Text]                                          │
+├───────────────────────────────────────────────────────────┤
+│ 3. [Text]                                                 │
+│    xp3player://launch?game=[URL Encoded Text]             │
+├───────────────────────────────────────────────────────────┤
+│ 4. [Base64 Encode]                                        │
+│    Encode [Text] with Base64                              │
+│    ⚠️ Expand "Show More" ➔ Line Breaks: set to [None]     │
+├───────────────────────────────────────────────────────────┤
+│ 5. [URL]                                                  │
+│    livecontainer://livecontainer-launch?bundle-name=      │
+│    tvp.XP3Player.free.app&container-folder-name=          │
+│    <YOUR_CONTAINER_UUID>&open-url=[Base64 Encoded]        │
+├───────────────────────────────────────────────────────────┤
+│ 6. [Open URLs]                                            │
+│    Open [URL]                                             │
+└───────────────────────────────────────────────────────────┘
+```
+
+> **Important**: In **Step 4 (Base64 Encode)**, set **Line Breaks** to **None**. Otherwise, long folder names will insert newline characters every 76 characters and break the link.
+
+* **Add to Home Screen**: Tap the shortcut's **Share / Info (`ⓘ`)** icon ➔ **Add to Home Screen**, enter the game title, and select a cover image from Photos.
+
+### Method B: Local Web / HTML Launcher (UTF-8 Safe)
+If you host a local HTML game library (e.g., via WebDAV or Vnite), use the JavaScript snippet below to automatically handle UTF-8 / CJK folder names and Base64 encoding:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>XP3 Web Launcher</title>
+</head>
+<body>
+  <button onclick="launchXP3('ef - the first tale')">Launch: ef - the first tale</button>
+
+  <script>
+    function launchXP3(folderName) {
+      const containerUUID = 'XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX'; // Replace with your UUID
+      const bundleName = 'tvp.XP3Player.free.app';
+
+      // 1. Build internal URL with URL-encoded folder name
+      const internalUrl = `xp3player://launch?game=${encodeURIComponent(folderName)}`;
+
+      // 2. Encode to standard Base64 (UTF-8 safe, no line breaks)
+      const bytes = new TextEncoder().encode(internalUrl);
+      const binString = Array.from(bytes, (b) => String.fromCodePoint(b)).join('');
+      const base64Url = btoa(binString);
+
+      // 3. Jump to LiveContainer
+      const lcUrl = `livecontainer://livecontainer-launch?bundle-name=${encodeURIComponent(bundleName)}&container-folder-name=${encodeURIComponent(containerUUID)}&open-url=${encodeURIComponent(base64Url)}`;
+      window.location.href = lcUrl;
+    }
+  </script>
+</body>
+</html>
+```
+
+---
+
+## 6. FAQ
 
 * **Q: Launching via `livecontainer://` opens XP3Player, but stays on the main folder list instead of launching the game?**
   * Older versions of LiveContainer had an issue where `open-url` parameters were not forwarded to the guest app. Please update LiveContainer to the latest **Nightly version (`3.8.15` or newer)** to ensure URL parameters are properly received.
-* **Q: How do I customize the tap coordinates, delay, or support renamed archives like `patch3.xp3`?**
+* **Q: How do I customize the tap coordinates for iPad, adjust delay, or support renamed archives like `patch3.xp3`?**
   * Please refer to **Step 4: Optional Configuration (`xp3launcher.txt`)** in Section 3 above to override the defaults without recompiling the tweak.
 * **Q: Where are my existing saves?**
   * Saves are stored in `Documents/<GameFolder>/savedata/`. Move any old files from `Documents/savedata/` into the specific game folder to restore progress.
@@ -107,7 +197,7 @@ livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&containe
 
 ---
 
-## 6. Credits & Related Projects
+## 7. Credits & Related Projects
 
 This project is built to work alongside the following open-source tools and iOS emulation ecosystem:
 
@@ -118,4 +208,3 @@ This project is built to work alongside the following open-source tools and iOS 
 * [Vnite](https://github.com/ximu3/vnite) — Modern visual novel and game library manager supporting custom URL scheme launches.
 * [Manic EMU](https://github.com/Manic-EMU/ManicEMU) — All-in-one multi-system retro game emulator for iOS.
 * [ARMSX2](https://github.com/ARMSX2/ARMSX2) — Native ARM64 JIT PlayStation 2 emulator based on PCSX2.
-

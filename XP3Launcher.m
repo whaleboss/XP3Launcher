@@ -18,13 +18,42 @@ static CGFloat gTapX = 0.105;
 static CGFloat gTapY = 0.432;
 static double gDelay = 0.7;
 static NSArray<NSString *> *gBootNames = nil;
+static BOOL gDebug = NO;
+
+// 偵錯日誌輸出至 Documents/xp3_debug.log（僅在 debug=1 / true / yes / on 時寫入）
+static void WriteLog(NSString *fmt, ...) {
+    if (!gDebug || !gRealDocs) return;
+    va_list args;
+    va_start(args, fmt);
+    NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:args];
+    va_end(args);
+    
+    static NSDateFormatter *df = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        df = [[NSDateFormatter alloc] init];
+        df.dateFormat = @"yyyy-MM-dd HH:mm:ss.SSS";
+    });
+    
+    NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], msg];
+    NSString *logPath = [gRealDocs stringByAppendingPathComponent:@"xp3_debug.log"];
+    NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:logPath];
+    if (!fh) {
+        [line writeToFile:logPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    } else {
+        [fh seekToEndOfFile];
+        [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+        [fh closeFile];
+    }
+}
 
 // 讀取 Documents/xp3launcher.txt 配置（若檔案不存在或部分參數未填，則保留預設值）
 static void LoadConfig(void) {
     gTapX = 0.105;
     gTapY = 0.432;
     gDelay = 0.7;
-    gBootNames = @[@"data.xp3 运行游戏.xp3"];
+    gBootNames = @[@"data.xp3", @"运行游戏.xp3"];
+    gDebug = NO;
     
     if (!gRealDocs) return;
     NSString *cfgPath = [gRealDocs stringByAppendingPathComponent:@"xp3launcher.txt"];
@@ -55,8 +84,14 @@ static void LoadConfig(void) {
                 if (part.length > 0) [names addObject:part];
             }
             if (names.count > 0) gBootNames = [names copy];
+        } else if ([key isEqualToString:@"debug"]) {
+            NSString *lower = val.lowercaseString;
+            gDebug = ([lower isEqualToString:@"1"] || [lower isEqualToString:@"true"] || [lower isEqualToString:@"yes"] || [lower isEqualToString:@"on"]);
         }
     }
+    
+    WriteLog(@"Config loaded: tap_x=%.3f, tap_y=%.3f, delay=%.2f, boot=[%@], debug=%d",
+             gTapX, gTapY, gDelay, [gBootNames componentsJoinedByString:@", "], gDebug);
 }
 
 // 動態替換 Mach-O 映像檔中的 C 函式指標（輕量級 fishhook 實作）
@@ -118,7 +153,10 @@ static BOOL hook_FileExists(id self, SEL _cmd, NSString *path) {
             NSString *parentDir = [path stringByDeletingLastPathComponent];
             for (NSString *bootName in gBootNames) {
                 NSString *altPath = [parentDir stringByAppendingPathComponent:bootName];
-                if (orig_FileExists(self, _cmd, altPath)) return YES;
+                if (orig_FileExists(self, _cmd, altPath)) {
+                    WriteLog(@"fileExistsAtPath redirected: %@ -> %@", path.lastPathComponent, bootName);
+                    return YES;
+                }
             }
         }
     }
@@ -132,7 +170,10 @@ static BOOL hook_FileExistsIsDir(id self, SEL _cmd, NSString *path, BOOL *isDir)
             NSString *parentDir = [path stringByDeletingLastPathComponent];
             for (NSString *bootName in gBootNames) {
                 NSString *altPath = [parentDir stringByAppendingPathComponent:bootName];
-                if (orig_FileExistsIsDir(self, _cmd, altPath, isDir)) return YES;
+                if (orig_FileExistsIsDir(self, _cmd, altPath, isDir)) {
+                    WriteLog(@"fileExistsAtPath:isDirectory redirected: %@ -> %@", path.lastPathComponent, bootName);
+                    return YES;
+                }
             }
         }
     }
@@ -162,6 +203,7 @@ static NSString *ResolveBootPath(const char *cPath) {
 static FILE *(*orig_fopen)(const char *, const char *);
 static FILE *hook_fopen(const char *path, const char *mode) {
     NSString *alt = ResolveBootPath(path);
+    if (alt) WriteLog(@"fopen redirected: %s -> %@", path, alt.lastPathComponent);
     return orig_fopen(alt ? alt.UTF8String : path, mode);
 }
 
@@ -175,6 +217,7 @@ static int hook_open(const char *path, int oflag, ...) {
         va_end(ap);
     }
     NSString *alt = ResolveBootPath(path);
+    if (alt) WriteLog(@"open redirected: %s -> %@", path, alt.lastPathComponent);
     const char *target = alt ? alt.UTF8String : path;
     return (oflag & O_CREAT) ? orig_open(target, oflag, mode) : orig_open(target, oflag);
 }
@@ -197,8 +240,12 @@ static void hook_LayoutSubviews(UIView *self, SEL _cmd) {
     
     if (gTargetDir && !gAutoTapped && self.window && self.bounds.size.width > self.bounds.size.height) {
         gAutoTapped = YES;
+        WriteLog(@"CCEAGLView landscape ready (%.0fx%.0f), scheduling tap in %.2fs",
+                 self.bounds.size.width, self.bounds.size.height, gDelay);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(gDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             gFakePoint = CGPointMake(self.bounds.size.width * gTapX, self.bounds.size.height * gTapY);
+            WriteLog(@"Auto tap triggered at pixel (%.1f, %.1f) [ratio: %.3f, %.3f]",
+                     gFakePoint.x, gFakePoint.y, gTapX, gTapY);
             gFakeTouch = [[UITouch alloc] init];
             NSSet *touches = [NSSet setWithObject:gFakeTouch];
             
@@ -206,6 +253,7 @@ static void hook_LayoutSubviews(UIView *self, SEL _cmd) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 [self touchesEnded:touches withEvent:nil];
                 gFakeTouch = nil;
+                WriteLog(@"Auto tap completed");
             });
         });
     }
@@ -215,12 +263,16 @@ static void hook_LayoutSubviews(UIView *self, SEL _cmd) {
 static void HandleURL(NSURL *url) {
     if (!url || ![url.scheme.lowercaseString isEqualToString:@"xp3player"]) return;
     LoadConfig();
+    WriteLog(@"HandleURL received: %@", url.absoluteString);
     for (NSURLQueryItem *item in [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].queryItems) {
         if ([item.name isEqualToString:@"game"] && item.value.length > 0) {
             NSString *dir = [gRealDocs stringByAppendingPathComponent:item.value];
             NSFileManager *fm = [NSFileManager defaultManager];
             if ([fm fileExistsAtPath:dir]) {
                 gTargetDir = dir;
+                WriteLog(@"Target game directory set: %@", gTargetDir);
+            } else {
+                WriteLog(@"Target game directory NOT found: %@", dir);
             }
             break;
         }
@@ -245,6 +297,7 @@ static void OnImageAdded(const struct mach_header *mh, intptr_t slide) {
     if (!dladdr(mh, &info) || !info.dli_fname || strstr(info.dli_fname, "XP3Launcher.dylib")) return;
     
     if (strstr(info.dli_fname, "Kirikiroid2") || strstr(info.dli_fname, "XP3Player")) {
+        WriteLog(@"Target image loaded: %s", info.dli_fname);
         RebindSymbol((const void *)mh, slide, "NSSearchPathForDirectoriesInDomains", (void *)hook_SearchPath, (void **)&orig_SearchPath);
         RebindSymbol((const void *)mh, slide, "fopen", (void *)hook_fopen, (void **)&orig_fopen);
         RebindSymbol((const void *)mh, slide, "open", (void *)hook_open, (void **)&orig_open);
@@ -276,6 +329,8 @@ static void OnImageAdded(const struct mach_header *mh, intptr_t slide) {
             
             Method mPrev = class_getInstanceMethod(touchCls, @selector(previousLocationInView:));
             if (mPrev) { orig_PrevLocationInView = (void *)method_getImplementation(mPrev); method_setImplementation(mPrev, (IMP)hook_PrevLocationInView); }
+            
+            WriteLog(@"All Objective-C hooks installed successfully");
         }
     }
 }
@@ -283,5 +338,6 @@ static void OnImageAdded(const struct mach_header *mh, intptr_t slide) {
 __attribute__((constructor)) static void Init(void) {
     gRealDocs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
     LoadConfig();
+    WriteLog(@"XP3Launcher dylib initialized, gRealDocs=%@", gRealDocs);
     _dyld_register_func_for_add_image(OnImageAdded);
 }
