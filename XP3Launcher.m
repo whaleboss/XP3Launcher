@@ -222,10 +222,26 @@ static int hook_open(const char *path, int oflag, ...) {
     return (oflag & O_CREAT) ? orig_open(target, oflag, mode) : orig_open(target, oflag);
 }
 
-// 4. 攔截 UITouch 座標回傳：僅針對虛擬觸控物件回傳目標啟動按鈕座標，避開私有 API 閃退風險
+// 4. 攔截 UITouch 座標回傳與手動觸控紀錄：
+//    - 虛擬觸控時回傳目標啟動按鈕座標
+//    - debug=1 時記錄所有真實手指點擊畫布的像素與比例座標，方便精準校正 tap_x / tap_y
 static CGPoint (*orig_LocationInView)(id, SEL, UIView *);
 static CGPoint hook_LocationInView(id self, SEL _cmd, UIView *view) {
-    return (self == gFakeTouch) ? gFakePoint : orig_LocationInView(self, _cmd, view);
+    if (self == gFakeTouch) return gFakePoint;
+    CGPoint pt = orig_LocationInView(self, _cmd, view);
+    if (gDebug && view && [NSStringFromClass([view class]) isEqualToString:@"CCEAGLView"]) {
+        UITouch *touch = (UITouch *)self;
+        if (touch.phase == UITouchPhaseBegan || touch.phase == UITouchPhaseEnded) {
+            CGFloat w = view.bounds.size.width;
+            CGFloat h = view.bounds.size.height;
+            if (w > 0 && h > 0) {
+                NSString *phaseStr = (touch.phase == UITouchPhaseBegan) ? @"Began" : @"Ended";
+                WriteLog(@"[Touch %@] pixel=(%.1f, %.1f) | ratio: tap_x=%.3f, tap_y=%.3f (canvas=%.0fx%.0f)",
+                         phaseStr, pt.x, pt.y, pt.x / w, pt.y / h, w, h);
+            }
+        }
+    }
+    return pt;
 }
 
 static CGPoint (*orig_PrevLocationInView)(id, SEL, UIView *);
