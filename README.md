@@ -189,8 +189,10 @@ If you host a local HTML game library (e.g., via WebDAV or Vnite), use the JavaS
 
 ## 6. FAQ
 
+* **Q: XP3Player fails to open or crashes immediately on launch in LiveContainer (especially on newer iPadOS)?**
+  * LiveContainer `3.8.15` and earlier may fail to launch XP3Player on **iPadOS 26.5.2+**. Please update LiveContainer to the latest **Nightly version (`3.8.16` or newer)** to resolve compatibility issues.
 * **Q: Launching via `livecontainer://` opens XP3Player, but stays on the main folder list instead of launching the game?**
-  * Older versions of LiveContainer had an issue where `open-url` parameters were not forwarded to the guest app. Please update LiveContainer to the latest **Nightly version (`3.8.15` or newer)** to ensure URL parameters are properly received.
+  * Older versions of LiveContainer had an issue where `open-url` parameters were not forwarded to the guest app. Please update LiveContainer to the latest **Nightly version (`3.8.15` or newer)** so URL parameters are properly received.
 * **Q: How do I customize the tap coordinates for iPad, adjust delay, or support renamed archives like `patch3.xp3`?**
   * Please refer to **Step 4: Optional Configuration (`xp3launcher.txt`)** in Section 3 above to override the defaults without recompiling the tweak.
 * **Q: Where are my existing saves?**
