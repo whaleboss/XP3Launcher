@@ -4,7 +4,7 @@
 
 專為 iOS / iPadOS 平台 **XP3Player（Kirikiroid2 核心）** 打造的輕量級 URL Scheme 自動啟動插件（`.dylib` Tweak）。
 
-透過在 **LiveContainer** 等非越獄容器中注入此動態庫，可實現從 iOS 主畫面捷徑（Shortcuts）、網頁前端或外部 URL 傳入遊戲資料夾名稱，一鍵直達目標吉里吉里（KRKR / KRKR2）遊戲畫面，並自動實現多遊戲存檔隔離。
+透過在 **LiveContainer** 等非越獄容器中注入此動態庫，可實現從 iOS 主畫面捷徑（Shortcuts）、網頁前端或外部 URL 傳入遊戲資料夾名稱，一鍵直達目標吉里吉里（KRKR / KRKR2）遊戲畫面。
 
 ---
 
@@ -96,20 +96,23 @@ debug=0
 
 ## 四、 URL 協議格式與轉發規範
 
-### 1. 插件內部喚起協議
+由於在 LiveContainer 環境下無需向 iOS 系統註冊 `xp3player://` 協議，外部（捷徑、瀏覽器或啟動器）**無法直接呼叫 `xp3player://`**，必須透過 LiveContainer 的 `open-url` 參數進行封裝轉發：
+
+### 1. 原始目標網址（供 Base64 編碼用）
+先組合插件定義的內部指令格式，並將遊戲資料夾名稱進行 URL 編碼：
 ```text
 xp3player://launch?game=<URL編碼後的資料夾名稱>
 ```
-* **原始網址範例**（目標資料夾為 `ef - the first tale`）：
+* **範例**（目標資料夾為 `ef - the first tale`）：
   ```text
   xp3player://launch?game=ef%20-%20the%20first%20tale
   ```
 
-### 2. LiveContainer 外部轉發格式
-從外部（捷徑、瀏覽器或啟動器）喚起時，需將上述 `xp3player://...` 完整網址進行 **Base64 編碼（無換行）**，帶入 `livecontainer://` 的 `open-url` 參數中：
+### 2. 實際外部呼叫格式（LiveContainer 封裝）
+將上述第 1 步產生的完整網址進行 **Base64 編碼（無換行）**，填入 `livecontainer://` 的 `open-url` 參數中，這才是最終提供給捷徑或網頁點擊的連結：
 
 ```text
-livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<你的容器UUID>&open-url=<內部網址的Base64編碼>
+livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<你的容器UUID>&open-url=<第1步網址的Base64編碼>
 ```
 > **如何取得 `<你的容器UUID>`**：打開 **LiveContainer** ➔ 長按 **XP3Player** ➔ **Settings** ➔ 點擊複製 **Container Folder Name**（或至「檔案」App 查看 `LiveContainer/Data/Application/` 下的資料夾名稱）。
 
@@ -195,8 +198,6 @@ livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&containe
   * 舊版 LiveContainer 存在無法正確轉發 `open-url` 參數給客體 App 的問題。請務必將 LiveContainer 更新至最新的 **Nightly 版本（`3.8.15` 或更高版本）** 即可正常接收參數並自動啟動。
 * **Q：如何針對 iPad 自訂點擊位置、調整延遲時間或兼容 `patch3.xp3` 等非標準封包名稱？**
   * 請參考上方 **「三、安裝與配置步驟 4（可選外部配置 `xp3launcher.txt`）」** 建立配置檔進行覆蓋，無需重新編譯插件。
-* **Q：原本在 `Documents/savedata/` 的舊存檔怎麼辦？**
-  * 啟用插件後，存檔會讀取並寫入至 `Documents/<遊戲資料夾>/savedata/`。只需將舊 `savedata` 內的檔案搬移進對應的遊戲資料夾即可繼承進度。
 * **Q：需要手動修改 XP3Player 的 `Info.plist` 註冊 URL Scheme 嗎？**
   * 在 LiveContainer 環境下透過 `open-url` 參數轉發啟動時，**無需註冊系統級 URL Scheme** 即可正常運作；唯有將 XP3Player 獨立簽名安裝於主畫面且希望直接呼叫 `xp3player://` 時，才需在 `Info.plist` 中宣告 `CFBundleURLSchemes`。
 
