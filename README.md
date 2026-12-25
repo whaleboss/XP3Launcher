@@ -4,7 +4,7 @@
 
 A lightweight URL Scheme auto-launcher tweak (`.dylib`) designed for **XP3Player (Kirikiroid2 core)** on iOS / iPadOS.
 
-By injecting this dynamic library inside non-jailbroken containers like **LiveContainer**, you can pass a target game folder name via iOS Shortcuts, local web launchers, or external URLs to boot directly into your KiriKiri (KRKR / KRKR2) games with automatic save-data isolation.
+By injecting this dynamic library inside non-jailbroken containers like **LiveContainer**, you can pass a target game folder name via iOS Shortcuts, local web launchers, or external URLs to boot directly into your KiriKiri (KRKR / KRKR2) games.
 
 ---
 
@@ -94,22 +94,25 @@ If your device uses a different screen layout and the auto-tap misses the button
 
 ---
 
-## 4. URL Scheme Protocol & External Integration
+## 4. URL Scheme Protocol & Forwarding Specification
 
-### 1. Internal URL Protocol
+Because `xp3player://` is not registered as a system-wide URL scheme inside LiveContainer, external callers (Shortcuts, Safari, or web launchers) **cannot invoke `xp3player://` directly**. Instead, you must wrap it inside LiveContainer's `open-url` parameter:
+
+### 1. Target Payload URL (For Base64 Encoding)
+Construct the internal command string with the URL-encoded folder name:
 ```text
 xp3player://launch?game=<URL_Encoded_Folder_Name>
 ```
-* **Raw URL Example** (`ef - the first tale`):
+* **Example** (`ef - the first tale`):
   ```text
   xp3player://launch?game=ef%20-%20the%20first%20tale
   ```
 
-### 2. LiveContainer Forwarding Specification
-When launching from outside LiveContainer, wrap the internal URL inside `livecontainer://livecontainer-launch` by encoding the `xp3player://...` string in **Base64 (no line breaks)** for the `open-url` parameter:
+### 2. Final External Launch URL (LiveContainer Wrapper)
+Encode the complete URL from Step 1 into **Base64 (no line breaks)** and pass it to `open-url`. Use this final URL in Shortcuts or web launchers:
 
 ```text
-livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<YOUR_CONTAINER_UUID>&open-url=<BASE64_OF_INTERNAL_URL>
+livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&container-folder-name=<YOUR_CONTAINER_UUID>&open-url=<BASE64_OF_STEP_1_URL>
 ```
 > **Finding `<YOUR_CONTAINER_UUID>`**: Open **LiveContainer** ➔ long-press **XP3Player** ➔ **Settings** ➔ tap **Copy Container Folder Name**.
 
@@ -195,8 +198,6 @@ If you host a local HTML game library (e.g., via WebDAV or Vnite), use the JavaS
   * Older versions of LiveContainer had an issue where `open-url` parameters were not forwarded to the guest app. Please update LiveContainer to the latest **Nightly version (`3.8.15` or newer)** so URL parameters are properly received.
 * **Q: How do I customize the tap coordinates for iPad, adjust delay, or support renamed archives like `patch3.xp3`?**
   * Please refer to **Step 4: Optional Configuration (`xp3launcher.txt`)** in Section 3 above to override the defaults without recompiling the tweak.
-* **Q: Where are my existing saves?**
-  * Saves are stored in `Documents/<GameFolder>/savedata/`. Move any old files from `Documents/savedata/` into the specific game folder to restore progress.
 * **Q: Do I need to register the URL scheme in `Info.plist`?**
   * Not when launching through LiveContainer's `open-url` forwarding. Only register `CFBundleURLSchemes` if installing XP3Player standalone outside LiveContainer.
 
