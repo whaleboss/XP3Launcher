@@ -189,7 +189,9 @@ livecontainer://livecontainer-launch?bundle-name=tvp.XP3Player.free.app&containe
 
 ## 六、 常見問題 (FAQ)
 
-* **Q：透過 `livecontainer://` 啟動時只打開了 XP3Player，卻沒有跳轉到指定遊戲？**
+* **Q：在 LiveContainer 中安裝完成後，點擊 XP3Player 直接打不開或閃退（特別是在新版 iPadOS 上）？**
+  * LiveContainer `3.8.15` 及更早版本在 **iPadOS 26.5.2 及以上系統** 中會出現無法正常啟動 XP3Player 的相容性問題。請將 LiveContainer 更新至最新的 **Nightly 版本（`3.8.16` 或更高版本）** 即可正常打開。
+* **Q：透過 `livecontainer://` 啟動時只打開了 XP3Player，卻停留在資料夾主選單沒有自動跳轉遊戲？**
   * 舊版 LiveContainer 存在無法正確轉發 `open-url` 參數給客體 App 的問題。請務必將 LiveContainer 更新至最新的 **Nightly 版本（`3.8.15` 或更高版本）** 即可正常接收參數並自動啟動。
 * **Q：如何針對 iPad 自訂點擊位置、調整延遲時間或兼容 `patch3.xp3` 等非標準封包名稱？**
   * 請參考上方 **「三、安裝與配置步驟 4（可選外部配置 `xp3launcher.txt`）」** 建立配置檔進行覆蓋，無需重新編譯插件。
