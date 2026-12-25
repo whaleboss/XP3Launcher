@@ -5,17 +5,17 @@
 # defaults (calibrated for iPhone landscape screens) will be used automatically.
 # Lines starting with '#' or '//' are treated as comments.
 
-# 1. Relative tap coordinates (0.0 ~ 1.0) targeting the left-side launch button
-# Reference values by device aspect ratio:
-#   - iPhone (Face ID / Dynamic Island, ~19.5:9) : tap_x=0.105, tap_y=0.432 (Default)
-#   - iPhone (Touch ID / Home Button, 16:9)      : tap_x=0.125, tap_y=0.432
-#   - iPad mini (6th / 7th Gen, ~3:2)            : tap_x=0.145, tap_y=0.435
-#   - iPad Air / iPad Pro (11" / 13", ~4:3)      : tap_x=0.160, tap_y=0.435
+# 1. Relative tap coordinates (0.0 ~ 1.0) targeting the launch button
+# Verified presets:
+#   - iPhone (Default) : tap_x=0.105, tap_y=0.432
+#   - iPad 10          : tap_x=0.104, tap_y=0.282
 tap_x=0.105
 tap_y=0.432
 
 # 2. Delay in seconds after landscape layout is ready (0.1 ~ 10.0)
-# Increase this (e.g., 1.0 or 1.2) on slower devices or very large archives.
+# Verified presets:
+#   - iPhone (Default) : delay=0.7
+#   - iPad 10          : delay=1
 delay=0.7
 
 # 3. Space-separated list of custom main archive filenames
@@ -23,5 +23,5 @@ delay=0.7
 boot=data.xp3 运行游戏.xp3
 
 # 4. Debug log switch (0 = off, 1 = on)
-# When enabled, writes execution and coordinate logs to Documents/xp3_debug.log
+# When enabled, writes execution and finger-tap coordinate logs to Documents/xp3_debug.log
 debug=0

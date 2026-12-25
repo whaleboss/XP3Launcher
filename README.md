@@ -2,7 +2,7 @@
 
 [繁體中文](README_TW.md) | **English**
 
-A lightweight URL Scheme auto-launcher tweak (`.dylib`) designed for **XP3Player (Kirikiroid2 core)** on iOS.
+A lightweight URL Scheme auto-launcher tweak (`.dylib`) designed for **XP3Player (Kirikiroid2 core)** on iOS / iPadOS.
 
 By injecting this dynamic library inside non-jailbroken containers like **LiveContainer**, you can pass a target game folder name via iOS Shortcuts, local web launchers, or external URLs to boot directly into your KiriKiri (KRKR / KRKR2) games with automatic save-data isolation.
 
@@ -25,7 +25,7 @@ By injecting this dynamic library inside non-jailbroken containers like **LiveCo
    * Intercepts `NSDocumentDirectory` queries when `xp3player://launch?game=<FolderName>` is received, redirecting the engine's root directory to the target game folder so `savedata` is naturally isolated per game without cluttering your directories.
    * While the engine looks for `data.xp3` by default, custom main archive names are dynamically mapped in memory without modifying or renaming any files on disk.
 3. **Safe Virtual Touch Dispatch (`CCEAGLView` + `UITouch` Coordinate Hook)**:
-   * Once the OpenGL canvas (`CCEAGLView`) finishes rotating to landscape (`width > height`) and stabilizes, dispatches a simulated tap and hooks `[UITouch locationInView:]` to return the relative coordinates of the left-side launch button—supporting all screen resolutions without touching private KVC APIs.
+   * Once the OpenGL canvas (`CCEAGLView`) finishes rotating to landscape (`width > height`) and stabilizes, dispatches a simulated tap and hooks `[UITouch locationInView:]` to return the relative coordinates of the launch button without touching private KVC APIs.
 
 ---
 
@@ -55,10 +55,10 @@ XP3Player/Documents/
 ```
 
 ### Step 4: Optional Configuration (`xp3launcher.txt`)
-The tweak works out of the box with built-in defaults (calibrated for **iPhone** screens). You do **not** need to create this file unless you want to customize its behavior. If needed, drop the template **`xp3launcher.txt`** into `XP3Player/Documents/`:
+The tweak works out of the box with built-in defaults (calibrated for **iPhone** screens). You do **not** need to create this file unless you are using an **iPad** or want to customize its behavior. If needed, drop **`xp3launcher.txt`** into `XP3Player/Documents/`:
 
 ```ini
-# Relative tap coordinates (0.0 ~ 1.0) targeting the left-side launch button in landscape
+# Relative tap coordinates (0.0 ~ 1.0) targeting the launch button in landscape
 tap_x=0.105
 tap_y=0.432
 
@@ -72,22 +72,25 @@ boot=data.xp3 运行游戏.xp3
 debug=0
 ```
 
-#### Device Aspect Ratio & Recommended Tap Coordinates (`tap_x`, `tap_y`)
-XP3Player's left-side file panel is fixed in width, meaning the relative horizontal ratio (`tap_x`) changes depending on your device's screen aspect ratio:
-
-| Device Category | Screen Aspect Ratio | Recommended `tap_x` | Recommended `tap_y` | Notes |
+#### Verified Device Presets:
+| Device | `tap_x` | `tap_y` | `delay` | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **iPhone (Face ID / Notch / Dynamic Island)** | ~19.5:9 | `0.105` *(Default)* | `0.432` *(Default)* | Works out of the box without config |
-| **iPhone (Touch ID / Home Button)** | 16:9 | `0.125` | `0.432` | Slightly wider relative panel width |
-| **iPad mini (6th / 7th Gen)** | ~3:2 (1.52:1) | `0.145` | `0.435` | Requires `xp3launcher.txt` adjustment |
-| **iPad Air / iPad Pro (11" / 13")** | ~4:3 (1.33–1.43:1) | `0.160` | `0.435` | Requires `xp3launcher.txt` adjustment |
+| **iPhone** | `0.105` | `0.432` | `0.7` | Built-in default (no config file needed) |
+| **iPad 10** | `0.104` | `0.282` | `1` | Verified on iPad 10 (`1180x820` landscape) |
 
-> **Tip for Fine-Tuning**: Enable `debug=1` in `xp3launcher.txt`, launch a game, and check `Documents/xp3_debug.log` to see the exact screen resolution (`CCEAGLView landscape ready`) and pixel coordinates tapped.
+#### How to Calibrate Coordinates for Other Devices (`debug=1`):
+If your device uses a different screen layout and the auto-tap misses the button, you can measure the exact coordinates directly on your device:
+1. Create `XP3Player/Documents/xp3launcher.txt` with `debug=1`.
+2. Launch XP3Player (normally or via URL) and **tap the target launch button with your finger**.
+3. Open `XP3Player/Documents/xp3_debug.log` and find the `[Touch Began]` line:
+   ```text
+   [2026-12-25 13:33:11.866] [Touch Began] pixel=(121.5, 232.5) | ratio: tap_x=0.103, tap_y=0.284 (screen=1180x820, view=TVPEAGLView)
+   ```
+4. Copy the recorded `tap_x` and `tap_y` ratios into `xp3launcher.txt` and set `debug=0`.
 
 #### Other Customization Scenarios:
 * **Slower Devices or Large Archives (`delay`)**: If the screen hasn't finished rendering the menu before the tap occurs, increase `delay` (e.g., `1.0` or `1.2`).
 * **Custom Main Archive Names (`boot`)**: Add any non-standard main `.xp3` filenames (e.g., `patch3.xp3` or `运行游戏.xp3`) separated by spaces so they boot without renaming files on disk.
-* **Troubleshooting (`debug`)**: Set `debug=1` to output detailed execution, coordinate, and path-redirection logs to `XP3Player/Documents/xp3_debug.log`.
 
 ---
 
