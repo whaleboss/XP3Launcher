@@ -222,26 +222,10 @@ static int hook_open(const char *path, int oflag, ...) {
     return (oflag & O_CREAT) ? orig_open(target, oflag, mode) : orig_open(target, oflag);
 }
 
-// 4. 攔截 UITouch 座標回傳與手動觸控紀錄：
-//    - 虛擬觸控時回傳目標啟動按鈕座標
-//    - debug=1 時記錄所有真實手指點擊畫布的像素與比例座標，方便精準校正 tap_x / tap_y
+// 4. 攔截 UITouch 座標回傳：僅針對虛擬觸控物件回傳目標啟動按鈕座標
 static CGPoint (*orig_LocationInView)(id, SEL, UIView *);
 static CGPoint hook_LocationInView(id self, SEL _cmd, UIView *view) {
-    if (self == gFakeTouch) return gFakePoint;
-    CGPoint pt = orig_LocationInView(self, _cmd, view);
-    if (gDebug && view && [NSStringFromClass([view class]) isEqualToString:@"CCEAGLView"]) {
-        UITouch *touch = (UITouch *)self;
-        if (touch.phase == UITouchPhaseBegan || touch.phase == UITouchPhaseEnded) {
-            CGFloat w = view.bounds.size.width;
-            CGFloat h = view.bounds.size.height;
-            if (w > 0 && h > 0) {
-                NSString *phaseStr = (touch.phase == UITouchPhaseBegan) ? @"Began" : @"Ended";
-                WriteLog(@"[Touch %@] pixel=(%.1f, %.1f) | ratio: tap_x=%.3f, tap_y=%.3f (canvas=%.0fx%.0f)",
-                         phaseStr, pt.x, pt.y, pt.x / w, pt.y / h, w, h);
-            }
-        }
-    }
-    return pt;
+    return (self == gFakeTouch) ? gFakePoint : orig_LocationInView(self, _cmd, view);
 }
 
 static CGPoint (*orig_PrevLocationInView)(id, SEL, UIView *);
@@ -249,7 +233,29 @@ static CGPoint hook_PrevLocationInView(id self, SEL _cmd, UIView *view) {
     return (self == gFakeTouch) ? gFakePoint : orig_PrevLocationInView(self, _cmd, view);
 }
 
-// 5. 監聽 OpenGL 畫布排版：當畫面完成橫屏旋轉後，依配置參數自動模擬點擊「啟動」按鈕
+// 5. 攔截 UIWindow sendEvent:：在 debug=1 時記錄所有真實手指點擊畫布的像素與比例座標
+static void (*orig_SendEvent)(id, SEL, UIEvent *);
+static void hook_SendEvent(UIWindow *self, SEL _cmd, UIEvent *event) {
+    if (gDebug && event.type == UIEventTypeTouches) {
+        for (UITouch *touch in [event allTouches]) {
+            if (touch == gFakeTouch) continue;
+            if (touch.phase == UITouchPhaseBegan || touch.phase == UITouchPhaseEnded) {
+                UIView *targetView = self.rootViewController.view ?: self;
+                CGPoint pt = orig_LocationInView ? orig_LocationInView(touch, @selector(locationInView:), targetView) : [touch locationInView:targetView];
+                CGFloat w = targetView.bounds.size.width;
+                CGFloat h = targetView.bounds.size.height;
+                if (w > 0 && h > 0) {
+                    NSString *phaseStr = (touch.phase == UITouchPhaseBegan) ? @"Began" : @"Ended";
+                    WriteLog(@"[Touch %@] pixel=(%.1f, %.1f) | ratio: tap_x=%.3f, tap_y=%.3f (screen=%.0fx%.0f, view=%@)",
+                             phaseStr, pt.x, pt.y, pt.x / w, pt.y / h, w, h, NSStringFromClass([touch.view class]));
+                }
+            }
+        }
+    }
+    if (orig_SendEvent) orig_SendEvent(self, _cmd, event);
+}
+
+// 6. 監聽 OpenGL 畫布排版：當畫面完成橫屏旋轉後，依配置參數自動模擬點擊「啟動」按鈕
 static void (*orig_LayoutSubviews)(id, SEL);
 static void hook_LayoutSubviews(UIView *self, SEL _cmd) {
     if (orig_LayoutSubviews) orig_LayoutSubviews(self, _cmd);
@@ -275,7 +281,7 @@ static void hook_LayoutSubviews(UIView *self, SEL _cmd) {
     }
 }
 
-// 6. 解析 URL 參數 (xp3player://launch?game=<資料夾名稱>)
+// 7. 解析 URL 參數 (xp3player://launch?game=<資料夾名稱>)
 static void HandleURL(NSURL *url) {
     if (!url || ![url.scheme.lowercaseString isEqualToString:@"xp3player"]) return;
     LoadConfig();
@@ -307,7 +313,7 @@ static BOOL hook_Open(id self, SEL _cmd, UIApplication *app, NSURL *url, NSDicti
     return orig_Open ? orig_Open(self, _cmd, app, url, opts) : YES;
 }
 
-// 7. 監聽動態庫載入：待客體主執行檔 (Kirikiroid2) 載入後再進行符號替換與方法 Hook
+// 8. 監聽動態庫載入：待客體主執行檔 (Kirikiroid2) 載入後再進行符號替換與方法 Hook
 static void OnImageAdded(const struct mach_header *mh, intptr_t slide) {
     Dl_info info;
     if (!dladdr(mh, &info) || !info.dli_fname || strstr(info.dli_fname, "XP3Launcher.dylib")) return;
@@ -345,6 +351,10 @@ static void OnImageAdded(const struct mach_header *mh, intptr_t slide) {
             
             Method mPrev = class_getInstanceMethod(touchCls, @selector(previousLocationInView:));
             if (mPrev) { orig_PrevLocationInView = (void *)method_getImplementation(mPrev); method_setImplementation(mPrev, (IMP)hook_PrevLocationInView); }
+            
+            Class winCls = [UIWindow class];
+            Method mSend = class_getInstanceMethod(winCls, @selector(sendEvent:));
+            if (mSend) { orig_SendEvent = (void *)method_getImplementation(mSend); method_setImplementation(mSend, (IMP)hook_SendEvent); }
             
             WriteLog(@"All Objective-C hooks installed successfully");
         }
