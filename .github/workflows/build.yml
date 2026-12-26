@@ -33,12 +33,17 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XP3Launcher-dylib
-          path: XP3Launcher.dylib
+          name: XP3Launcher-release-files
+          path: |
+            XP3Launcher.dylib
+            xp3launcher.txt
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: XP3Launcher.dylib
+          files: |
+            XP3Launcher.dylib
+            xp3launcher.txt
+          body_path: .github/RELEASE_TEMPLATE.md
           generate_release_notes: true
